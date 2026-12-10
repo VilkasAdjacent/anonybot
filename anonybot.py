@@ -648,7 +648,7 @@ def main():
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": content},
                 ],
-                max_tokens=1024,
+                max_tokens=2048,
                 stream=True,
             )
             async with stream:
