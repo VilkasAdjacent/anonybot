@@ -694,9 +694,9 @@ def main():
         log.info("Describing image via AI: %s", image_url)
         try:
             description = await complete(SMART_MODEL, [
-                {"type": "text", "text": "Describe this image in thorough detail."},
+                {"type": "text", "text": "Describe this image in thorough detail. If it contains text, transcribe all of it verbatim."},
                 {"type": "image_url", "image_url": {"url": image_url}},
-            ])
+            ], max_tokens=4096)
             image_description_cache[image_url] = description
             return description
         except Exception as e:
