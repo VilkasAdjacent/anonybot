@@ -534,16 +534,37 @@ def main():
 
     bucket_message = TypedDict('bucket_message', {'user': str, 'content': str})
 
+    def split_message(text: str) -> list[str]:
+        # Fills each chunk greedily, so earlier chunks stay put as a streamed response grows
+        chunks = []
+        while len(text) > max_message_len:
+            # Prefer breaking on a newline, then a space, but don't leave a chunk tiny to do so
+            window = text[:max_message_len + 1]
+            cut = window.rfind("\n", max_message_len // 2)
+            if cut == -1:
+                cut = window.rfind(" ", max_message_len // 2)
+            if cut == -1:
+                cut = max_message_len
+            chunks.append(text[:cut].rstrip())
+            text = text[cut:].lstrip()
+        chunks.append(text)
+        return [c for c in chunks if c.strip()]
+
     def make_create_or_update(message):
-        resp_message: discord.Message | None = None
+        sent: list[tuple[discord.Message, str]] = []
         async def create_or_update(response):
-            nonlocal resp_message
-            if len(response) > max_message_len:
-                response = response[:max_message_len]
-            if not resp_message:
-                resp_message = await message.reply(response)
-            else:
-                await resp_message.edit(content=response)
+            chunks = split_message(response)
+            for i, chunk in enumerate(chunks):
+                if i >= len(sent):
+                    # Continuations reply to the previous chunk, so reply-chain context includes them all
+                    parent = sent[-1][0] if sent else message
+                    sent.append((await parent.reply(chunk), chunk))
+                elif sent[i][1] != chunk:
+                    await sent[i][0].edit(content=chunk)
+                    sent[i] = (sent[i][0], chunk)
+            # The response can shrink slightly when it's cut off at "---"
+            while chunks and len(sent) > len(chunks):
+                await sent.pop()[0].delete()
         return create_or_update
 
     def get_character(message):
