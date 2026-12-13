@@ -249,7 +249,8 @@ def main():
         return channels[0]
 
     def clear_stale_author_emojis():
-        expiry = datetime.datetime.utcnow() - datetime.timedelta(seconds=emoji_timeout_seconds)
+        # message.created_at is timezone-aware (UTC), so the expiry must be too
+        expiry = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(seconds=emoji_timeout_seconds)
         to_remove = []
         for user_id in author_emojis:
             if author_emojis[user_id]["time"] < expiry:
